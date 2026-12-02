@@ -1,7 +1,10 @@
 """Native entry-point checks; no network and no live credentials."""
 import tkinter as tk
+import csv
+import io
+from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from app import App
 
@@ -15,15 +18,10 @@ class NativeUI(unittest.TestCase):
         self.root.update()
 
     def tearDown(self):
-        self.app.closing = True
-        for timer in self.root.tk.call('after', 'info'):
-            self.root.after_cancel(timer)
-        self.app.store.db.close()
-        self.app.temp.cleanup()
-        self.root.destroy()
+        self.app.close()
 
     def test_details_stay_visible_at_supported_minimum(self):
-        self.root.geometry('1040x780')
+        self.root.geometry('1040x820')
         self.root.update()
         for widget in [self.app.source_box, self.app.vi_box, self.app.start_btn, self.app.table]:
             self.assertGreater(widget.winfo_height(), 10)
@@ -56,13 +54,65 @@ class NativeUI(unittest.TestCase):
             self.app.retry()
             launch.assert_called_once_with([(VIDEO, 'Python in 4 hours')])
 
-    def test_result_selection_shows_full_multiline_content(self):
-        self.app.store.add([VIDEO])
+    def test_copy_panels_keep_all_videos_when_selection_changes(self):
+        self.app.store.add([VIDEO, 'abcdefghijk'])
         self.app.store.update(VIDEO, status='Hoàn tất', source='Python\nFull Course', vi='Python\nKhóa học đầy đủ')
+        self.app.store.update('abcdefghijk', status='Hoàn tất', source='Hello', vi='Xin chào')
         self.app.refresh_row(VIDEO)
-        self.app.table.selection_set(VIDEO)
+        self.app.refresh_row('abcdefghijk')
+        self.app.refresh_copy_panels()
+        self.app.table.selection_set('abcdefghijk')
         self.app.show_detail()
-        self.assertEqual(self.app.vi_box.get('1.0', 'end').strip(), 'Python\nKhóa học đầy đủ')
+        self.assertEqual(self.app.vi_box.get('1.0', 'end').strip(), 'Python Khóa học đầy đủ\nXin chào')
+
+    def test_excel_clipboard_and_grid_keep_paste_order_after_reverse_completion(self):
+        ids = [VIDEO, 'zzzzzzzzzzz', 'abcdefghijk']
+        self.app.store.add(ids)
+        for identity in ids:
+            self.app.refresh_row(identity)
+        for identity in reversed(ids):
+            self.app.store.update(identity, status='Hoàn tất', source=identity, vi='Dịch ' + identity)
+            self.app.refresh_row(identity)
+        self.assertEqual(list(self.app.table.get_children()), ids)
+        self.app.copy_excel()
+        copied = list(csv.reader(io.StringIO(self.root.clipboard_get()), delimiter='\t'))
+        self.assertEqual([row[0] for row in copied[1:]], ['1', '2', '3'])
+        self.assertEqual([row[2] for row in copied[1:]], ids)
+
+    def test_close_removes_session_and_translation_cache_without_prompt(self):
+        path = Path(self.app.temp.name)
+        self.app.store.add([VIDEO])
+        self.app.store.db.execute('CREATE TABLE translations(hash TEXT, vi TEXT)')
+        self.app.store.db.commit()
+        with patch('app.messagebox.askokcancel') as prompt:
+            self.app.close()
+            prompt.assert_not_called()
+        self.assertFalse(path.exists())
+
+    def test_close_stops_active_worker_before_removing_session(self):
+        path = Path(self.app.temp.name)
+        self.app.process = MagicMock()
+        self.app.process.is_alive.return_value = False
+        self.app.cancel = MagicMock()
+        self.app.events = MagicMock()
+        process, cancel, events = self.app.process, self.app.cancel, self.app.events
+        self.app.close()
+        cancel.set.assert_called_once()
+        process.terminate.assert_called_once()
+        process.close.assert_called_once()
+        events.close.assert_called_once()
+        self.assertFalse(path.exists())
+
+    def test_new_app_has_no_previous_session_rows(self):
+        self.app.store.add([VIDEO])
+        self.app.store.update(VIDEO, source='Hello', vi='Xin chào', status='Hoàn tất')
+        self.app.copy_excel()
+        copied = self.root.clipboard_get()
+        self.app.close()
+        self.root = tk.Tk()
+        self.app = App(self.root)
+        self.assertEqual(self.app.store.count(), 0)
+        self.assertEqual(self.root.clipboard_get(), copied)
 
     def test_free_translation_starts_without_credentials(self):
         self.app.links.insert('1.0', f'https://youtu.be/{VIDEO}')

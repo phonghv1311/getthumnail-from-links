@@ -120,6 +120,22 @@ class Store:
     def rows(self):
         return self.db.execute('SELECT * FROM jobs ORDER BY rowid')
 
+    def clipboard_text(self, columns=('number', 'url', 'source', 'vi', 'status', 'error'), headers=True):
+        """TSV for Excel: one physical line per video, always in pasted order."""
+        titles = {'number': 'STT', 'url': 'YouTube URL', 'source': 'Chữ thumbnail',
+                  'vi': 'Tiếng Việt', 'status': 'Trạng thái', 'error': 'Lỗi'}
+        if not set(columns) <= titles.keys():
+            raise ValueError('Invalid clipboard columns')
+        output = io.StringIO(newline='')
+        writer = csv.writer(output, delimiter='\t', lineterminator='\r\n')
+        if headers:
+            writer.writerow([titles[column] for column in columns])
+        for number, (identity, status, source, vi, error) in enumerate(self.rows(), 1):
+            fields = {'number': str(number), 'url': f'https://www.youtube.com/watch?v={identity}',
+                      'source': source, 'vi': vi, 'status': status, 'error': error}
+            writer.writerow([excel_cell(fields[column]) for column in columns])
+        return output.getvalue()
+
     def export(self, path):
         with open(path, 'w', encoding='utf-8-sig', newline='') as file:
             writer = csv.writer(file)
@@ -132,3 +148,8 @@ class Store:
 
 def csv_safe(value):
     return "'" + value if value.lstrip().startswith(('=', '+', '-', '@')) else value
+
+
+def excel_cell(value):
+    # In-cell OCR line breaks/tabs must never split a thumbnail into extra rows/cells.
+    return csv_safe(' '.join(value.split()))

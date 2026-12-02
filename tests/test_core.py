@@ -44,6 +44,32 @@ class Links(unittest.TestCase):
 
 
 class Storage(unittest.TestCase):
+    def test_excel_paste_has_one_row_per_video_in_first_input_order(self):
+        store = Store(':memory:')
+        ids = [VIDEO, 'zzzzzzzzzzz', 'abcdefghijk']
+        store.add(ids + [VIDEO])
+        store.update(ids[2], status='Lỗi', error='Retry\nLater')
+        store.update(ids[0], status='Hoàn tất', source='Hello\nWorld\t"quoted"', vi='Xin\r\nchào')
+        text = store.clipboard_text()
+        self.assertEqual(len(text.splitlines()), 4)
+        rows = list(csv.reader(io.StringIO(text), delimiter='\t'))
+        self.assertTrue(all(len(row) == 6 for row in rows))
+        self.assertEqual([row[1].split('=')[-1] for row in rows[1:]], ids)
+        self.assertEqual(rows[1][2], 'Hello World "quoted"')
+        self.assertEqual(rows[1][3], 'Xin chào')
+        self.assertEqual(rows[2][2:4], ['', ''])
+        self.assertEqual(rows[3][-1], 'Retry Later')
+        store.db.close()
+
+    def test_copy_column_keeps_blank_rows_and_prevents_excel_formulas(self):
+        store = Store(':memory:')
+        store.add([VIDEO, 'abcdefghijk'])
+        store.update(VIDEO, source='\t=HYPERLINK("bad")')
+        rows = list(csv.reader(io.StringIO(store.clipboard_text(('source',), False)), delimiter='\t'))
+        self.assertTrue(rows[0][0].startswith("'="))
+        self.assertEqual(rows[1], [''])
+        store.db.close()
+
     def test_unique_storage_and_safe_export(self):
         with tempfile.TemporaryDirectory() as directory:
             store = Store(Path(directory) / 'data.db')

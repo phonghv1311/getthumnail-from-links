@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 APP_NAME = 'Thumbnail Studio'
-APP_VERSION = '3.0.0'
+APP_VERSION = '3.1.0'
 USER_AGENT = f'ThumbnailStudio/{APP_VERSION}'
 
 

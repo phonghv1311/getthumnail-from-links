@@ -1,4 +1,4 @@
-# Thumbnail Studio 3
+# Thumbnail Studio 3.1
 
 App Windows lấy chữ trên thumbnail YouTube và dịch tiếng Việt miễn phí, không cần tài khoản, API key, DeepL hay ứng dụng dịch khác. Chạy OCR trên máy, dịch nền qua Google Translate và giữ giao diện sáng/icon mới.
 
@@ -9,8 +9,10 @@ Mở `dist\ThumbnailStudio\ThumbnailStudio.exe`. Giữ nguyên cả thư mục `
 1. Dán một hoặc nhiều link YouTube, mỗi link một dòng; tối đa 500 link mỗi lượt.
 2. Chọn Auto để ưu tiên GPU DirectML, hoặc CPU. Chọn “Chỉ lấy chữ OCR” nếu không muốn gửi chữ đi dịch.
 3. Bấm Bắt đầu xử lý hoặc Ctrl+Enter. Link trùng và link sai được báo trước; chỉ video mới hợp lệ được xử lý.
-4. Xem tiến trình, chọn dòng để xem toàn bộ chữ gốc/bản dịch/lỗi. Có nút sao chép, dừng, thử lại và xuất CSV UTF-8.
-5. Xuất CSV trước khi đóng. Dữ liệu và cache chỉ tồn tại trong phiên.
+4. Bảng có STT, link, chữ gốc, tiếng Việt và trạng thái; giữ nguyên thứ tự link hợp lệ xuất hiện lần đầu, kể cả khi thử lại hoặc hoàn tất khác thứ tự. Có thanh cuộn ngang/dọc.
+5. Bấm **Sao chép tất cả → Excel**, rồi Ctrl+V vào ô đầu tiên trong Excel. Clipboard gồm hàng tiêu đề và các cột STT, YouTube URL, chữ thumbnail, tiếng Việt, trạng thái, lỗi. Mỗi thumbnail đúng một hàng; xuống dòng/tab trong chữ OCR được gộp thành khoảng trắng. Các video chờ/lỗi vẫn giữ vị trí để không lệch hàng.
+6. Hai vùng sao chép bên dưới hiển thị toàn bộ chữ gốc và toàn bộ tiếng Việt theo cùng thứ tự, một dòng mỗi thumbnail; chọn video khác không lọc mất danh sách. “Sao chép cột” lấy cả cột, không kèm tiêu đề. Ctrl+C khi bảng đang có focus cũng sao chép toàn bộ bảng.
+7. Đóng app là tự xóa link, kết quả và cache phiên, không hỏi xác nhận. Lần mở sau luôn trống. CSV đã xuất và nội dung bạn đã sao chép ra clipboard không bị xóa. Hãy sao chép hoặc xuất trước khi đóng.
 
 Cùng video ở dạng watch, youtu.be, Shorts, live, embed, khác timestamp hoặc tham số chia sẻ vẫn là trùng trong phiên. Thử lại dùng chữ OCR có sẵn; không tải/đọc ảnh lại nếu không cần. Cache bản dịch theo nội dung tránh gửi lại chữ giống hệt, kể cả giữa các lượt worker trong cùng phiên.
 
@@ -33,6 +35,8 @@ Mỗi lần chỉ xử lý một ảnh; recognition batch=1; kích thước tố
 Ảnh chỉ tải từ `i.ytimg.com`; không tải video hoặc đọc phụ đề. Chỉ chữ OCR được gửi tới Google, trong query HTTPS mà máy chủ có thể ghi log theo chính sách của họ. App không ghi log toàn bộ URL dịch. Ảnh và link video không gửi tới Google để dịch. Chọn Chỉ OCR nếu không muốn gửi chữ ra ngoài.
 
 SQLite tạm chứa link/chữ/bản dịch/cache bị xóa khi đóng bình thường; dữ liệu tạm có thể còn nếu crash/mất điện. CSV được lưu ở vị trí bạn chọn và có xử lý nội dung có thể bị Excel hiểu thành công thức. App không có telemetry, thông tin đăng nhập hoặc key nhúng sẵn. Bản EXE chưa ký số.
+
+Kích thước cửa sổ tối thiểu được hỗ trợ: 1040×820. Kéo rộng cột/cuộn ngang để đọc các ô dài. Sao chép luôn lấy toàn bộ nội dung, không lấy phần chữ bị giới hạn bởi độ rộng hiển thị.
 
 ## Phát triển
 

@@ -7,7 +7,7 @@ import time
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
-from core import Store, preflight, FINISHED_STATUSES, RETRYABLE_STATUSES
+from core import Store, preflight, excel_cell, FINISHED_STATUSES, RETRYABLE_STATUSES
 from settings import APP_NAME, APP_VERSION, BatchOptions, resource_path
 from worker import run_batch
 
@@ -25,7 +25,7 @@ class App:
         assets = resource_path('assets')
         root.iconbitmap(default=str(assets / 'app.ico'))
         root.geometry('1220x880')
-        root.minsize(1040, 780)
+        root.minsize(1040, 820)
         root.configure(bg=BG)
         self.temp = tempfile.TemporaryDirectory(prefix='thumbnail-studio-')
         self.cache_path = str(Path(self.temp.name) / 'session.db')
@@ -37,11 +37,12 @@ class App:
         self.started = 0
         self.stopping = False
         self.closing = False
+        self.copy_refresh_timer = None
         self._style()
         self._layout()
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.bind('<Control-Return>', lambda e: self.start())
-        root.after(100, self.poll)
+        self.poll_timer = root.after(100, self.poll)
 
     def _style(self):
         s = ttk.Style()
@@ -146,35 +147,58 @@ class App:
         results.pack(fill='both', expand=True)
         bar = tk.Frame(results, bg='white')
         bar.pack(fill='x', padx=16, pady=(12, 8))
-        self.label(bar, '03   Kết quả', 13, bold=True).pack(side='left')
+        self.label(bar, '03   Kết quả theo thứ tự link', 13, bold=True).pack(side='left')
+        self.copy_excel_btn = ttk.Button(bar, text='Sao chép tất cả → Excel', command=self.copy_excel)
+        self.copy_excel_btn.pack(side='left', padx=16)
         self.count = self.label(bar, '0 video', 9, MUTED)
         self.count.pack(side='right')
         table_frame = tk.Frame(results, bg='white')
         table_frame.pack(fill='both', expand=True, padx=12)
-        self.table = ttk.Treeview(table_frame, columns=('video', 'status', 'source', 'vi'),
+        self.table = ttk.Treeview(table_frame, columns=('number', 'video', 'source', 'vi', 'status'),
                                   show='headings', height=3, selectmode='browse')
-        for name, title, width in [('video', 'VIDEO ID', 135), ('status', 'TIẾN TRÌNH', 150),
-                                   ('source', 'CHỮ THUMBNAIL', 300), ('vi', 'BẢN DỊCH TIẾNG VIỆT', 300)]:
+        for name, title, width in [('number', 'STT', 52), ('video', 'YOUTUBE URL', 200),
+                                   ('source', 'CHỮ THUMBNAIL', 300), ('vi', 'BẢN DỊCH TIẾNG VIỆT', 300),
+                                   ('status', 'TRẠNG THÁI', 150)]:
             self.table.heading(name, text=title)
-            self.table.column(name, width=width, minwidth=100, stretch=name in ('source', 'vi'))
-        self.table.pack(side='left', fill='both', expand=True)
+            self.table.column(name, width=width, minwidth=45 if name == 'number' else 100,
+                              stretch=name in ('source', 'vi'), anchor='center' if name == 'number' else 'w')
+        table_frame.rowconfigure(0, weight=1)
+        table_frame.columnconfigure(0, weight=1)
+        self.table.grid(row=0, column=0, sticky='nsew')
         scroll = ttk.Scrollbar(table_frame, orient='vertical', command=self.table.yview)
-        scroll.pack(side='right', fill='y')
-        self.table.configure(yscrollcommand=scroll.set)
+        scroll.grid(row=0, column=1, sticky='ns')
+        horizontal = ttk.Scrollbar(table_frame, orient='horizontal', command=self.table.xview)
+        horizontal.grid(row=1, column=0, sticky='ew')
+        self.table.configure(yscrollcommand=scroll.set, xscrollcommand=horizontal.set)
+        self.table.bind('<Control-c>', lambda e: self.copy_excel())
         self.table.tag_configure('error', foreground='#B42318')
         self.table.bind('<<TreeviewSelect>>', lambda e: self.show_detail())
         detail = tk.Frame(results, bg='white')
         detail.pack(side='bottom', fill='x', padx=16, pady=(8, 12))
         detail.columnconfigure((0, 1), weight=1)
-        self.source_box = self.text_box(detail, 2, True)
-        self.vi_box = self.text_box(detail, 2, True)
-        for col, title, box in [(0, 'Chữ gốc', self.source_box), (1, 'Tiếng Việt', self.vi_box)]:
+        previews = []
+        for col in (0, 1):
+            frame = tk.Frame(detail, bg='white')
+            frame.grid(row=1, column=col, sticky='nsew', padx=(0, 8) if col == 0 else (8, 0))
+            frame.columnconfigure(0, weight=1)
+            frame.rowconfigure(0, weight=1)
+            box = self.text_box(frame, 2, True)
+            box.configure(wrap='none')
+            box.grid(row=0, column=0, sticky='nsew')
+            vertical = ttk.Scrollbar(frame, orient='vertical', command=box.yview)
+            vertical.grid(row=0, column=1, sticky='ns')
+            horizontal = ttk.Scrollbar(frame, orient='horizontal', command=box.xview)
+            horizontal.grid(row=1, column=0, sticky='ew')
+            box.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+            previews.append(box)
+        self.source_box, self.vi_box = previews
+        for col, title, box, column in [(0, 'Toàn bộ chữ gốc · 1 dòng / thumbnail', self.source_box, 'source'),
+                                        (1, 'Toàn bộ tiếng Việt · 1 dòng / thumbnail', self.vi_box, 'vi')]:
             strip = tk.Frame(detail, bg='white')
             strip.grid(row=0, column=col, sticky='ew', padx=(0, 8) if col == 0 else (8, 0))
             self.label(strip, title, 9, MUTED, True).pack(side='left')
-            ttk.Button(strip, text='Sao chép', command=lambda b=box: self.copy(b)).pack(side='right', pady=(0, 5))
-            box.grid(row=1, column=col, sticky='ew', padx=(0, 8) if col == 0 else (8, 0))
-        self.detail_status = self.label(results, 'Chọn một video để xem toàn bộ chữ và bản dịch.', 9, MUTED, wraplength=1050)
+            ttk.Button(strip, text='Sao chép cột', command=lambda c=column: self.copy_excel((c,), False)).pack(side='right', pady=(0, 5))
+        self.detail_status = self.label(results, 'Mỗi thumbnail một hàng. Sao chép tất cả rồi Ctrl+V vào Excel. Đóng app tự xóa dữ liệu phiên.', 9, MUTED, wraplength=1050)
         self.detail_status.pack(side='bottom', anchor='w', padx=16, pady=(0, 5))
         # Reserve detail panels before giving the remaining height to the table.
         table_frame.pack_forget()
@@ -259,8 +283,10 @@ class App:
 
     def refresh_row(self, identity):
         row = self.store.get(identity)
-        values = (row[0], row[1], row[2].replace('\n', '  '), row[3].replace('\n', '  '))
-        if self.table.exists(identity):
+        exists = self.table.exists(identity)
+        number = self.table.item(identity, 'values')[0] if exists else len(self.table.get_children()) + 1
+        values = (number, f'https://www.youtube.com/watch?v={row[0]}', excel_cell(row[2]), excel_cell(row[3]), row[1])
+        if exists:
             self.table.item(identity, values=values, tags=('error',) if row[1] == 'Lỗi' else ())
         else:
             self.table.insert('', 'end', iid=identity, values=values)
@@ -269,25 +295,39 @@ class App:
             self.table.selection_set(identity)
         if identity in self.table.selection():
             self.show_detail()
+        if self.copy_refresh_timer is None:
+            self.copy_refresh_timer = self.root.after(100, self.refresh_copy_panels)
 
     def show_detail(self):
         selected = self.table.selection()
         if not selected:
             return
         row = self.store.get(selected[0])
-        for box, value in [(self.source_box, row[2]), (self.vi_box, row[3])]:
-            box.configure(state='normal')
-            box.delete('1.0', 'end')
-            box.insert('1.0', value)
-            box.configure(state='disabled')
         self.detail_status.config(text=row[4] or f'https://www.youtube.com/watch?v={row[0]}  ·  {row[1]}',
                                   fg='#B42318' if row[4] else MUTED)
 
-    def copy(self, box):
-        value = box.get('1.0', 'end').strip()
-        if value:
-            self.root.clipboard_clear()
-            self.root.clipboard_append(value)
+    def refresh_copy_panels(self):
+        if self.copy_refresh_timer is not None:
+            self.root.after_cancel(self.copy_refresh_timer)
+        self.copy_refresh_timer = None
+        rows = list(self.store.rows())
+        for box, index in [(self.source_box, 2), (self.vi_box, 3)]:
+            yview = box.yview()[0]
+            box.configure(state='normal')
+            box.delete('1.0', 'end')
+            box.insert('1.0', '\n'.join(excel_cell(row[index]) for row in rows))
+            box.configure(state='disabled')
+            box.yview_moveto(yview)
+
+    def copy_excel(self, columns=('number', 'url', 'source', 'vi', 'status', 'error'), headers=True):
+        if not self.store.count():
+            self.detail_status.config(text='Chưa có video để sao chép.', fg=MUTED)
+            return 'break'
+        value = self.store.clipboard_text(columns, headers)
+        self.root.clipboard_clear()
+        self.root.clipboard_append(value)
+        self.detail_status.config(text=f'Đã sao chép {self.store.count()} hàng theo thứ tự link. Ctrl+V vào Excel.', fg=ACCENT)
+        return 'break'
 
     def stop(self):
         if not self.process:
@@ -333,7 +373,7 @@ class App:
             if not self.process.is_alive():
                 self.finish()
         if not self.closing:
-            self.root.after(100, self.poll)
+            self.poll_timer = self.root.after(100, self.poll)
 
     def finish(self):
         self.process.join(timeout=0)
@@ -372,14 +412,22 @@ class App:
                 messagebox.showerror('Không lưu được', 'Đóng file nếu đang mở trong Excel và kiểm tra quyền ghi thư mục.')
 
     def close(self):
-        if not messagebox.askokcancel('Đóng Thumbnail Studio', 'Kết quả trong phiên sẽ bị xóa. Hãy xuất CSV nếu cần lưu.\nĐóng ứng dụng?'):
+        if self.closing:
             return
         self.closing = True
+        for name in ('poll_timer', 'validation_timer', 'copy_refresh_timer'):
+            timer = getattr(self, name, None)
+            if timer is not None:
+                self.root.after_cancel(timer)
         if self.process:
             self.cancel.set()
             self.process.terminate()
             self.process.join(timeout=2)
+            if self.process.is_alive():
+                self.process.kill()
+                self.process.join(timeout=2)
             self.events.close()
+            self.process.close()
         self.store.db.close()
         self.temp.cleanup()
         self.root.destroy()
