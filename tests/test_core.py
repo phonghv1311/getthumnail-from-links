@@ -1,0 +1,103 @@
+import csv
+import io
+from pathlib import Path
+import queue
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+import urllib.error
+
+from core import preflight, video_id, Store, thumbnail, request_bytes
+from worker import run_batch
+from settings import BatchOptions
+
+VIDEO = 'dQw4w9WgXcQ'
+
+
+class Links(unittest.TestCase):
+    def test_all_supported_formats_have_same_identity(self):
+        for url in [f'https://www.youtube.com/watch?v={VIDEO}&t=3', f'https://youtu.be/{VIDEO}?si=x',
+                    f'youtube.com/shorts/{VIDEO}', f'https://m.youtube.com/live/{VIDEO}',
+                    f'https://www.youtube.com/embed/{VIDEO}']:
+            self.assertEqual(video_id(url), VIDEO)
+
+    def test_reject_spoofed_hosts_and_bad_ids(self):
+        for url in [f'https://youtube.com.evil.org/watch?v={VIDEO}', f'https://evil.org/{VIDEO}',
+                    f'https://youtube.com@evil.org/watch?v={VIDEO}', 'https://youtube.com/watch?v=short',
+                    f'https://youtube.com:999/watch?v={VIDEO}', 'https://youtube.com/playlist?list=abc']:
+            with self.assertRaises(ValueError, msg=url):
+                video_id(url)
+
+    def test_duplicate_variants_and_existing(self):
+        text = f'https://youtu.be/{VIDEO}\nhttps://youtube.com/watch?v={VIDEO}&t=4\ninvalid'
+        result = preflight(text)
+        self.assertEqual(result.unique, [VIDEO])
+        self.assertEqual(len(result.duplicates), 1)
+        self.assertEqual(result.invalid, ['invalid'])
+        self.assertEqual(len(preflight(text, [VIDEO]).duplicates), 2)
+
+    def test_empty_and_batch_limit(self):
+        self.assertFalse(preflight('').unique)
+        with self.assertRaises(ValueError):
+            preflight('link\n' * 501)
+
+
+class Storage(unittest.TestCase):
+    def test_unique_storage_and_safe_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / 'data.db')
+            store.add([VIDEO, VIDEO])
+            self.assertEqual(len(store.ids()), 1)
+            store.update(VIDEO, status='Hoàn tất', source='=HYPERLINK("bad")', vi='Xin chào\nViệt Nam')
+            dest = Path(directory) / 'result.csv'
+            store.export(dest)
+            with dest.open(encoding='utf-8-sig', newline='') as file:
+                rows = list(csv.reader(file))
+            self.assertTrue(rows[1][2].startswith("'="))
+            self.assertEqual(rows[1][3], 'Xin chào\nViệt Nam')
+            store.db.close()
+
+
+class Pipeline(unittest.TestCase):
+    def test_retry_reuses_ocr_without_loading_engine(self):
+        events = queue.Queue()
+        with patch('worker.thumbnail') as download, patch('worker.OCR') as engine, patch('worker.GoogleTranslator.translate', return_value='Xin chào'):
+            run_batch([(VIDEO, 'Hello')], BatchOptions(), events, threading.Event())
+            download.assert_not_called()
+            engine.assert_not_called()
+            messages = list(events.queue)
+            self.assertIn(('result', VIDEO, 'Hoàn tất', 'Hello', 'Xin chào', ''), messages)
+            self.assertEqual(messages[-1], ('done',))
+
+    def test_one_error_does_not_stop_batch(self):
+        events = queue.Queue()
+        with patch('worker.GoogleTranslator.translate', side_effect=[ValueError('Quota'), 'ok']):
+            run_batch([(VIDEO, 'a'), ('abcdefghijk', 'b')], BatchOptions(mode='CPU'), events, threading.Event())
+        results = [m for m in events.queue if m[0] == 'result']
+        self.assertEqual([r[2] for r in results], ['Lỗi', 'Hoàn tất'])
+
+    def test_ocr_only_does_not_call_translator(self):
+        with patch('worker.GoogleTranslator.translate') as translator:
+            run_batch([(VIDEO, 'Hello')], BatchOptions(mode='CPU', ocr_only=True), queue.Queue(), threading.Event())
+            translator.assert_not_called()
+
+    def test_cancel_prevents_network(self):
+        cancel = threading.Event()
+        cancel.set()
+        with patch('worker.thumbnail') as download:
+            run_batch([(VIDEO, '')], BatchOptions(ocr_only=True), queue.Queue(), cancel)
+            download.assert_not_called()
+
+    def test_thumbnail_fallback(self):
+        from PIL import Image
+        data = io.BytesIO()
+        Image.new('RGB', (480, 360), 'white').save(data, format='JPEG')
+        with patch('core.request_bytes', side_effect=[urllib.error.HTTPError('url', 404, 'missing', {}, None), data.getvalue()]):
+            image = thumbnail(VIDEO)
+            self.assertEqual(image.size, (480, 360))
+            image.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

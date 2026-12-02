@@ -1,0 +1,4 @@
+rapidocr==3.10.0
+onnxruntime-directml==1.24.4
+Pillow==13.0.0
+pyinstaller==6.22.3
