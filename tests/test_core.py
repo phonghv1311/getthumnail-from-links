@@ -44,13 +44,36 @@ class Links(unittest.TestCase):
 
 
 class Storage(unittest.TestCase):
+    def test_ten_titles_copy_as_exactly_ten_contiguous_excel_rows(self):
+        store = Store(':memory:')
+        ids = [f'{number:011d}' for number in range(10)]
+        store.add(ids)
+        for number, identity in enumerate(ids, 1):
+            store.update(identity, source=f'Title {number}\r\nSecond line\n\n',
+                         vi=f'Tít {number}\r\nDòng tiếp\t')
+        for column in ('source', 'vi'):
+            text = store.clipboard_text((column,), False)
+            self.assertNotIn('\r', text)
+            self.assertEqual(text.count('\n'), 9)
+            self.assertFalse(text.endswith('\n'))
+            self.assertNotIn('\n\n', text)
+            # Simulate Windows/Tk newline conversion once before Excel splits rows.
+            windows_clipboard = text.replace('\n', '\r\n')
+            rows = list(csv.reader(io.StringIO(windows_clipboard), delimiter='\t'))
+            self.assertEqual(len(rows), 10)
+            self.assertEqual([row[0].split()[1] for row in rows], [str(n) for n in range(1, 11)])
+        all_rows = list(csv.reader(io.StringIO(store.clipboard_text()), delimiter='\t'))
+        self.assertEqual(len(all_rows), 10)
+        self.assertEqual([row[0] for row in all_rows], [str(n) for n in range(1, 11)])
+        store.db.close()
+
     def test_excel_paste_has_one_row_per_video_in_first_input_order(self):
         store = Store(':memory:')
         ids = [VIDEO, 'zzzzzzzzzzz', 'abcdefghijk']
         store.add(ids + [VIDEO])
         store.update(ids[2], status='Lỗi', error='Retry\nLater')
         store.update(ids[0], status='Hoàn tất', source='Hello\nWorld\t"quoted"', vi='Xin\r\nchào')
-        text = store.clipboard_text()
+        text = store.clipboard_text(headers=True)
         self.assertEqual(len(text.splitlines()), 4)
         rows = list(csv.reader(io.StringIO(text), delimiter='\t'))
         self.assertTrue(all(len(row) == 6 for row in rows))

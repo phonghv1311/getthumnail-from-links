@@ -28,6 +28,12 @@ class NativeUI(unittest.TestCase):
             bottom = widget.winfo_rooty() - self.root.winfo_rooty() + widget.winfo_height()
             self.assertLessEqual(bottom, self.root.winfo_height(), str(widget))
 
+    def test_titles_take_more_vertical_space_than_results_grid(self):
+        self.root.geometry('1360x880')
+        self.root.update()
+        self.assertGreater(self.app.source_box.winfo_height(), self.app.table.winfo_height())
+        self.assertGreater(self.app.vi_box.winfo_height(), self.app.table.winfo_height())
+
     def test_controls_left_and_results_right_at_supported_sizes(self):
         for width, height in ((1040, 820), (1360, 880)):
             self.root.geometry(f'{width}x{height}')
@@ -90,8 +96,8 @@ class NativeUI(unittest.TestCase):
         self.assertEqual(list(self.app.table.get_children()), ids)
         self.app.copy_excel()
         copied = list(csv.reader(io.StringIO(self.root.clipboard_get()), delimiter='\t'))
-        self.assertEqual([row[0] for row in copied[1:]], ['1', '2', '3'])
-        self.assertEqual([row[2] for row in copied[1:]], ids)
+        self.assertEqual([row[0] for row in copied], ['1', '2', '3'])
+        self.assertEqual([row[2] for row in copied], ids)
 
     def test_close_removes_session_and_translation_cache_without_prompt(self):
         path = Path(self.app.temp.name)

@@ -8,6 +8,8 @@ import sys
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output-root', default='dist')
+    parser.add_argument('--headless-tests', action='store_true',
+                        help='Run data/worker tests only; do not create any app windows.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     output = (root / args.output_root).resolve()
@@ -31,7 +33,11 @@ def main():
     run(python, '-m', 'pip', 'install', '--disable-pip-version-check', '-r', 'requirements-lock.txt')
     for script in ('prepare_models.py', 'create_icon.py'):
         run(python, script)
-    run(python, '-m', 'unittest', 'discover', '-s', 'tests', '-v')
+    if args.headless_tests:
+        for pattern in ('test_core.py', 'test_translator.py'):
+            run(python, '-m', 'unittest', 'discover', '-s', 'tests', '-p', pattern, '-v')
+    else:
+        run(python, '-m', 'unittest', 'discover', '-s', 'tests', '-v')
     run(python, '-m', 'PyInstaller', '--noconfirm', '--onedir', '--windowed',
         '--name', 'ThumbnailStudio', '--distpath', output, '--icon', 'assets/app.ico',
         '--add-data', 'assets;assets', '--add-data', 'models;models',

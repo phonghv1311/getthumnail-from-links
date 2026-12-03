@@ -163,8 +163,14 @@ class App:
         self.copy_excel_btn.pack(side='left')
         self.count = self.label(bar, '0 video', 9, MUTED)
         self.count.pack(side='right')
-        table_frame = tk.Frame(results, bg='white')
-        table_frame.pack(fill='both', expand=True, padx=12)
+        content = tk.Frame(results, bg='white')
+        content.pack(fill='both', expand=True)
+        content.columnconfigure(0, weight=1)
+        content.rowconfigure(0, weight=1, uniform='result_zones')
+        content.rowconfigure(2, weight=2, uniform='result_zones')
+        table_frame = tk.Frame(content, bg='white')
+        table_frame.grid(row=0, column=0, sticky='nsew', padx=12)
+        self.table_frame = table_frame
         self.table = ttk.Treeview(table_frame, columns=('number', 'video', 'source', 'vi', 'status'),
                                   show='headings', height=3, selectmode='browse')
         for name, title, width in [('number', 'STT', 52), ('video', 'YOUTUBE URL', 200),
@@ -184,9 +190,11 @@ class App:
         self.table.bind('<Control-c>', lambda e: self.copy_excel())
         self.table.tag_configure('error', foreground='#B42318')
         self.table.bind('<<TreeviewSelect>>', lambda e: self.show_detail())
-        detail = tk.Frame(results, bg='white')
-        detail.pack(side='bottom', fill='x', padx=16, pady=(8, 12))
+        detail = tk.Frame(content, bg='white')
+        detail.grid(row=2, column=0, sticky='nsew', padx=16, pady=(8, 12))
+        self.titles_panel = detail
         detail.columnconfigure((0, 1), weight=1)
+        detail.rowconfigure(1, weight=1)
         previews = []
         for col in (0, 1):
             frame = tk.Frame(detail, bg='white')
@@ -209,12 +217,9 @@ class App:
             strip.grid(row=0, column=col, sticky='ew', padx=(0, 8) if col == 0 else (8, 0))
             self.label(strip, title, 9, MUTED, True).pack(side='left')
             ttk.Button(strip, text='Sao chép', command=lambda c=column: self.copy_excel((c,), False)).pack(side='right', pady=(0, 5))
-        self.detail_status = self.label(results, 'Mỗi thumbnail một hàng. Sao chép tất cả rồi Ctrl+V vào Excel. Đóng app tự xóa dữ liệu phiên.', 9, MUTED, wraplength=1050)
-        self.detail_status.pack(side='bottom', anchor='w', padx=16, pady=(0, 5))
+        self.detail_status = self.label(content, 'Mỗi thumbnail một hàng. Sao chép tất cả rồi Ctrl+V vào Excel. Đóng app tự xóa dữ liệu phiên.', 9, MUTED, wraplength=1050)
+        self.detail_status.grid(row=1, column=0, sticky='w', padx=16, pady=(5, 0))
         results.bind('<Configure>', lambda e: self.detail_status.configure(wraplength=max(300, e.width - 32)))
-        # Reserve detail panels before giving the remaining height to the table.
-        table_frame.pack_forget()
-        table_frame.pack(fill='both', expand=True, padx=12)
 
     def paste(self):
         try:
@@ -331,7 +336,7 @@ class App:
             box.configure(state='disabled')
             box.yview_moveto(yview)
 
-    def copy_excel(self, columns=('number', 'url', 'source', 'vi', 'status', 'error'), headers=True):
+    def copy_excel(self, columns=('number', 'url', 'source', 'vi', 'status', 'error'), headers=False):
         if not self.store.count():
             self.detail_status.config(text='Chưa có video để sao chép.', fg=MUTED)
             return 'break'
