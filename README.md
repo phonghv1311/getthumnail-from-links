@@ -1,4 +1,4 @@
-# Thumbnail Studio 3.2.1
+# Thumbnail Studio 3.2.2
 
 App Windows lấy chữ trên thumbnail YouTube và dịch tiếng Việt miễn phí, không cần tài khoản, API key, DeepL hay ứng dụng dịch khác. Chạy OCR trên máy, dịch nền qua Google Translate và giữ giao diện sáng/icon mới.
 
@@ -8,13 +8,13 @@ Mở `ThumbnailStudio.exe` ngay tại thư mục gốc dự án. Giữ thư mụ
 
 1. Cột trái gồm ô nhập link, thiết lập OCR, nút xử lý và tiến trình. Cột phải dành cho toàn bộ kết quả, sao chép Excel và xuất CSV. Dán mỗi link một dòng; tối đa 500 link mỗi lượt.
 2. Chọn Auto để ưu tiên GPU DirectML, hoặc CPU. Chọn “Chỉ lấy chữ OCR” nếu không muốn gửi chữ đi dịch.
-3. Bấm Bắt đầu xử lý hoặc Ctrl+Enter. Link trùng và link sai được báo trước; chỉ video mới hợp lệ được xử lý.
+3. Bấm Bắt đầu xử lý hoặc Ctrl+Enter. Sau khi kiểm tra link và xác nhận bỏ qua link trùng/sai (nếu có), app tự xóa toàn bộ link, kết quả và cache của lượt trước rồi tạo lượt mới. STT bắt đầu lại từ 1. Link đã xử lý ở lượt trước vẫn có thể chạy lại trong lượt mới.
 4. Bảng có STT, link, chữ gốc, tiếng Việt và trạng thái; giữ nguyên thứ tự link hợp lệ xuất hiện lần đầu, kể cả khi thử lại hoặc hoàn tất khác thứ tự. Có thanh cuộn ngang/dọc.
 5. Bấm **Sao chép tất cả → Excel**, rồi Ctrl+V vào ô đầu tiên trong Excel. Clipboard không chèn hàng tiêu đề; gồm các cột STT, YouTube URL, chữ thumbnail, tiếng Việt, trạng thái, lỗi. 10 thumbnail dán thành đúng 10 hàng liên tiếp, không có hàng trống xen kẽ; xuống dòng/tab trong chữ OCR được gộp thành khoảng trắng. Các video chờ/lỗi vẫn giữ vị trí để không lệch hàng. Clipboard dùng một dấu xuống dòng giữa hai thumbnail và không thêm xuống dòng ở cuối.
 6. Hai vùng sao chép bên dưới hiển thị toàn bộ chữ gốc và toàn bộ tiếng Việt theo cùng thứ tự, một dòng mỗi thumbnail; chọn video khác không lọc mất danh sách. “Sao chép cột” lấy cả cột, không kèm tiêu đề. Ctrl+C khi bảng đang có focus cũng sao chép toàn bộ bảng.
 7. Đóng app là tự xóa link, kết quả và cache phiên, không hỏi xác nhận. Lần mở sau luôn trống. CSV đã xuất và nội dung bạn đã sao chép ra clipboard không bị xóa. Hãy sao chép hoặc xuất trước khi đóng.
 
-Cùng video ở dạng watch, youtu.be, Shorts, live, embed, khác timestamp hoặc tham số chia sẻ vẫn là trùng trong phiên. Thử lại dùng chữ OCR có sẵn; không tải/đọc ảnh lại nếu không cần. Cache bản dịch theo nội dung tránh gửi lại chữ giống hệt, kể cả giữa các lượt worker trong cùng phiên.
+Cùng video ở dạng watch, youtu.be, Shorts, live, embed, khác timestamp hoặc tham số chia sẻ vẫn là trùng nếu lặp trong danh sách đang chuẩn bị xử lý. Nút Dán clipboard thay toàn bộ danh sách nhập bằng clipboard, không nối thêm link của lượt trước. Nút Thử lại giữ nguyên lượt hiện tại và dùng chữ OCR có sẵn; không xóa kết quả khác. Cache bản dịch theo nội dung chỉ dùng trong lượt hiện tại và các lần Thử lại. Bắt đầu lượt mới luôn xóa cache cũ. Dán/chỉnh sửa link hoặc hủy cảnh báo kiểm tra chưa xóa dữ liệu; chỉ xóa khi thực sự bắt đầu lượt hợp lệ.
 
 ## Dịch miễn phí
 

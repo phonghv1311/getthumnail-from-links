@@ -101,6 +101,14 @@ class Store:
         self.db.executemany("INSERT OR IGNORE INTO jobs(id,status) VALUES (?, 'Chờ xử lý')", [(i,) for i in ids])
         self.db.commit()
 
+    def replace_batch(self, ids):
+        """Atomically discard the previous queue/results/cache and insert a new batch."""
+        with self.db:
+            self.db.execute('DELETE FROM jobs')
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='translations'").fetchone():
+                self.db.execute('DELETE FROM translations')
+            self.db.executemany("INSERT OR IGNORE INTO jobs(id,status) VALUES (?, 'Chờ xử lý')", [(i,) for i in ids])
+
     def ids(self):
         return {r[0] for r in self.db.execute('SELECT id FROM jobs')}
 

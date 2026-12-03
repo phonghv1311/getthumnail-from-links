@@ -44,6 +44,33 @@ class Links(unittest.TestCase):
 
 
 class Storage(unittest.TestCase):
+    def test_new_batch_removes_old_results_and_cache_and_preserves_new_order(self):
+        store = Store(':memory:')
+        store.add([VIDEO, 'oldvideo001'])
+        store.update(VIDEO, status='Hoàn tất', source='Old source', vi='Old translation', error='Old error')
+        store.db.execute('CREATE TABLE translations(hash TEXT PRIMARY KEY, vi TEXT)')
+        store.db.execute("INSERT INTO translations VALUES ('old-hash','Old translation')")
+        store.db.commit()
+        ids = ['zzzzzzzzzzz', VIDEO, 'abcdefghijk']
+        store.replace_batch(ids)
+        rows = list(store.rows())
+        self.assertEqual([row[0] for row in rows], ids)
+        self.assertTrue(all(row[1:] == ('Chờ xử lý', '', '', '') for row in rows))
+        self.assertEqual(store.db.execute('SELECT COUNT(*) FROM translations').fetchone()[0], 0)
+        copied = list(csv.reader(io.StringIO(store.clipboard_text()), delimiter='\t'))
+        self.assertEqual([row[0] for row in copied], ['1', '2', '3'])
+        self.assertNotIn('Old', store.clipboard_text())
+        store.db.close()
+
+    def test_reset_works_before_any_translation_and_accepts_previous_video_again(self):
+        store = Store(':memory:')
+        store.replace_batch([VIDEO])
+        store.update(VIDEO, source='Previous run')
+        store.replace_batch([VIDEO, VIDEO])
+        self.assertEqual(store.count(), 1)
+        self.assertEqual(store.get(VIDEO)[2:], ('', '', ''))
+        store.db.close()
+
     def test_ten_titles_copy_as_exactly_ten_contiguous_excel_rows(self):
         store = Store(':memory:')
         ids = [f'{number:011d}' for number in range(10)]

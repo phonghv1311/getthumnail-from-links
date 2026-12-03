@@ -74,6 +74,36 @@ class NativeUI(unittest.TestCase):
             self.app.retry()
             launch.assert_called_once_with([(VIDEO, 'Python in 4 hours')])
 
+    def test_new_start_clears_old_grid_text_and_restarts_numbering(self):
+        self.app.store.add(['oldvideo001'])
+        self.app.store.update('oldvideo001', source='Old source', vi='Old translation')
+        self.app.refresh_row('oldvideo001')
+        self.app.refresh_copy_panels()
+        self.app.links.insert('1.0', f'https://youtu.be/{VIDEO}')
+        with patch.object(self.app, 'launch') as launch:
+            self.app.start()
+            launch.assert_called_once_with([(VIDEO, '')])
+        self.app.refresh_copy_panels()
+        self.assertEqual(list(self.app.table.get_children()), [VIDEO])
+        self.assertEqual(self.app.table.item(VIDEO, 'values')[0], '1')
+        self.assertNotIn('Old', self.app.source_box.get('1.0', 'end'))
+        self.assertNotIn('Old', self.app.vi_box.get('1.0', 'end'))
+
+    def test_cancel_duplicate_warning_keeps_old_results(self):
+        self.app.store.add(['oldvideo001'])
+        self.app.links.insert('1.0', f'https://youtu.be/{VIDEO}\nhttps://youtu.be/{VIDEO}')
+        with patch('app.messagebox.askokcancel', return_value=False):
+            self.app.start()
+        self.assertEqual(self.app.store.ids(), {'oldvideo001'})
+
+    def test_paste_replaces_input_but_does_not_clear_results_until_start(self):
+        self.app.store.add(['oldvideo001'])
+        self.app.links.insert('1.0', 'https://youtu.be/oldvideo001')
+        with patch.object(self.root, 'clipboard_get', return_value=f'https://youtu.be/{VIDEO}'):
+            self.app.paste()
+        self.assertEqual(self.app.links.get('1.0', 'end').strip(), f'https://youtu.be/{VIDEO}')
+        self.assertEqual(self.app.store.ids(), {'oldvideo001'})
+
     def test_copy_panels_keep_all_videos_when_selection_changes(self):
         self.app.store.add([VIDEO, 'abcdefghijk'])
         self.app.store.update(VIDEO, status='Hoàn tất', source='Python\nFull Course', vi='Python\nKhóa học đầy đủ')

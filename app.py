@@ -223,7 +223,9 @@ class App:
 
     def paste(self):
         try:
-            self.links.insert('end', ('\n' if self.links.get('1.0', 'end').strip() else '') + self.root.clipboard_get())
+            text = self.root.clipboard_get()
+            self.links.delete('1.0', 'end')
+            self.links.insert('1.0', text)
             self.validate()
         except tk.TclError:
             self.input_info.config(text='Clipboard chưa có văn bản.', fg='#B42318')
@@ -236,7 +238,7 @@ class App:
     def validate(self, show=False):
         self.validation_timer = None
         try:
-            result = preflight(self.links.get('1.0', 'end'), self.store.ids())
+            result = preflight(self.links.get('1.0', 'end'))
             msg = f'{len(result.unique)} link mới  ·  {len(result.duplicates)} trùng (sẽ bỏ qua)  ·  {len(result.invalid)} không hợp lệ'
             self.input_info.config(text=msg, fg='#9A4D0A' if result.duplicates or result.invalid else ACCENT)
             if show:
@@ -254,7 +256,7 @@ class App:
         if result is None:
             return
         if not result.unique:
-            messagebox.showinfo('Chưa có link mới', 'Dán link YouTube hợp lệ chưa có trong phiên. Dùng nút Thử lại cho các video đã thêm.')
+            messagebox.showinfo('Chưa có link hợp lệ', 'Dán link YouTube hợp lệ để bắt đầu lượt mới. Dữ liệu hiện tại chưa bị xóa.')
             return
         if result.duplicates or result.invalid:
             msg = f'Phát hiện {len(result.duplicates)} link trùng và {len(result.invalid)} link không hợp lệ.\nCác link này sẽ được bỏ qua trước khi tải ảnh hoặc gọi API dịch.\n\n'
@@ -262,10 +264,26 @@ class App:
             msg += f'\n\nTiếp tục xử lý {len(result.unique)} video mới?'
             if not messagebox.askokcancel('Kiểm tra trước khi chạy', msg):
                 return
-        self.store.add(result.unique)
+        self.reset_batch(result.unique)
         for identity in result.unique:
             self.refresh_row(identity)
         self.launch([(i, '') for i in result.unique])
+
+    def reset_batch(self, ids):
+        self.store.replace_batch(ids)
+        if self.copy_refresh_timer is not None:
+            self.root.after_cancel(self.copy_refresh_timer)
+            self.copy_refresh_timer = None
+        children = self.table.get_children()
+        if children:
+            self.table.delete(*children)
+        self.refresh_copy_panels()
+        self.active_ids = []
+        self.finished = 0
+        self.progress['value'] = 0
+        self.count.config(text=f'{self.store.count()} video trong lượt')
+        self.detail_status.config(text='Lượt mới: đã xóa kết quả và cache của lượt trước.', fg=MUTED)
+        self.device.config(text=f'{self.mode.get()} · Chờ xử lý')
 
     def retry(self):
         if self.process:
@@ -307,7 +325,7 @@ class App:
             self.table.item(identity, values=values, tags=('error',) if row[1] == 'Lỗi' else ())
         else:
             self.table.insert('', 'end', iid=identity, values=values)
-        self.count.config(text=f'{self.store.count()} video trong phiên')
+        self.count.config(text=f'{self.store.count()} video trong lượt')
         if not self.table.selection():
             self.table.selection_set(identity)
         if identity in self.table.selection():
@@ -320,6 +338,8 @@ class App:
         if not selected:
             return
         row = self.store.get(selected[0])
+        if row is None:
+            return
         self.detail_status.config(text=row[4] or f'https://www.youtube.com/watch?v={row[0]}  ·  {row[1]}',
                                   fg='#B42318' if row[4] else MUTED)
 
