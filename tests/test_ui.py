@@ -28,6 +28,20 @@ class NativeUI(unittest.TestCase):
             bottom = widget.winfo_rooty() - self.root.winfo_rooty() + widget.winfo_height()
             self.assertLessEqual(bottom, self.root.winfo_height(), str(widget))
 
+    def test_controls_left_and_results_right_at_supported_sizes(self):
+        for width, height in ((1040, 820), (1360, 880)):
+            self.root.geometry(f'{width}x{height}')
+            self.root.update()
+            left_edge = self.app.controls_panel.winfo_rootx() + self.app.controls_panel.winfo_width()
+            self.assertLessEqual(left_edge, self.app.results_panel.winfo_rootx())
+            for widget in (self.app.links, self.app.start_btn, self.app.stop_btn,
+                           self.app.retry_btn, self.app.status, self.app.progress,
+                           self.app.copy_excel_btn, self.app.table, self.app.source_box, self.app.vi_box):
+                self.assertTrue(widget.winfo_ismapped(), str(widget))
+                self.assertGreater(widget.winfo_height(), 5, str(widget))
+                bottom = widget.winfo_rooty() - self.root.winfo_rooty() + widget.winfo_height()
+                self.assertLessEqual(bottom, height, str(widget))
+
     def test_duplicate_prompt_precedes_job_creation(self):
         self.app.ocr_only.set(True)
         self.app.links.insert('1.0', f'https://youtu.be/{VIDEO}\nhttps://youtube.com/watch?v={VIDEO}')

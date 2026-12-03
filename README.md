@@ -1,12 +1,12 @@
-# Thumbnail Studio 3.1
+# Thumbnail Studio 3.2
 
 App Windows lấy chữ trên thumbnail YouTube và dịch tiếng Việt miễn phí, không cần tài khoản, API key, DeepL hay ứng dụng dịch khác. Chạy OCR trên máy, dịch nền qua Google Translate và giữ giao diện sáng/icon mới.
 
 ## Dùng bản EXE
 
-Mở `dist\ThumbnailStudio\ThumbnailStudio.exe`. Giữ nguyên cả thư mục `ThumbnailStudio`, gồm `_internal`. Không cần cài Python trên máy chạy.
+Mở `ThumbnailStudio.exe` ngay tại thư mục gốc dự án. Giữ thư mục `_internal` cạnh file EXE. Không cần cài Python trên máy chạy.
 
-1. Dán một hoặc nhiều link YouTube, mỗi link một dòng; tối đa 500 link mỗi lượt.
+1. Cột trái gồm ô nhập link, thiết lập OCR, nút xử lý và tiến trình. Cột phải dành cho toàn bộ kết quả, sao chép Excel và xuất CSV. Dán mỗi link một dòng; tối đa 500 link mỗi lượt.
 2. Chọn Auto để ưu tiên GPU DirectML, hoặc CPU. Chọn “Chỉ lấy chữ OCR” nếu không muốn gửi chữ đi dịch.
 3. Bấm Bắt đầu xử lý hoặc Ctrl+Enter. Link trùng và link sai được báo trước; chỉ video mới hợp lệ được xử lý.
 4. Bảng có STT, link, chữ gốc, tiếng Việt và trạng thái; giữ nguyên thứ tự link hợp lệ xuất hiện lần đầu, kể cả khi thử lại hoặc hoàn tất khác thứ tự. Có thanh cuộn ngang/dọc.
