@@ -50,7 +50,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Model ONNX và bản EXE không đưa vào Git. `prepare_models.py` sao chép ba mô hình từ wheel RapidOCR đã ghim, ghi SHA-256 vào `models/manifest.json`; không tải riêng mô hình từ dịch vụ bên ngoài.
+File `ThumbnailStudio.exe` tại thư mục gốc được đưa vào Git. Thư mục runtime `_internal` và model ONNX không đưa vào Git; file EXE cần `_internal` đi kèm từ bản build để chạy. `prepare_models.py` sao chép ba mô hình từ wheel RapidOCR đã ghim, ghi SHA-256 vào `models/manifest.json`; không tải riêng mô hình từ dịch vụ bên ngoài.
 
 Kiểm tra:
 
@@ -83,7 +83,7 @@ Script tạo duy nhất `dist\ThumbnailStudio\ThumbnailStudio.exe`, kèm dữ li
 - `translator.py`: dịch miễn phí, chia đoạn, hạn tốc độ, retry và cache.
 - `worker.py`: nối tải ảnh → OCR → dịch trong tiến trình riêng.
 
-Không lưu `.env`, key, log, SQLite, CSV, `.venv`, build/cache, mô hình hoặc bản phân phối vào Git. Khi clone, bắt đầu từ README này thay vì dùng EXE cũ còn ở nơi khác trên máy.
+Không lưu `.env`, key, log, SQLite, CSV, `.venv`, build/cache, mô hình hoặc thư mục runtime `_internal` vào Git. File `ThumbnailStudio.exe` tại thư mục gốc là ngoại lệ được theo dõi trong Git. Khi clone, bắt đầu từ README này và build để có đầy đủ runtime.
 
 ## Giấy phép thư viện
 
